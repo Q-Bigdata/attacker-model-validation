@@ -1,4 +1,5 @@
 """s08_tables.py -- write the LaTeX table bodies paper/tab_*.tex from output/."""
+import re
 import numpy as np
 import pandas as pd
 from s00_build_panel import SCHEMES, SOURCE_TYPES, CLASS_LABELS
@@ -8,13 +9,21 @@ LAB = {'BR': 'BR', 'BR2': 'BR2', 'QR': 'QR', 'QRu': 'QR$_\\pm$', 'QRu2': 'QR$_\\
        'LK': 'LK', 'SF': 'SF', 'SFb': 'SFb', 'EQ': 'EQ', 'EQb': 'EQb'}
 
 
-def m(x, d=4, sign=True):
+def m(x, d=4, sign=True, keep_neg_zero=False):
     if pd.isna(x):
         return '---'
     if round(x, d) == 0:
+        if keep_neg_zero and sign and x < -1e-12:
+            return f'$-$0.{"0" * d}' if d > 0 else '$-$0'
         x = 0.0
     s = f'{x:+.{d}f}' if sign else f'{x:.{d}f}'
     return s.replace('-', '$-$')
+
+
+def clean_variant_label(lab):
+    lab = re.sub(r'^Ten classes\b.*', 'Ten-class scheme', lab)
+    lab = re.sub(r'(\d{4})-(\d{4})', r'\1--\2', lab)
+    return lab.replace('>=', '$\\geq$')
 
 
 def pf(p):
@@ -33,7 +42,7 @@ def tab_oos(o, paper):
         if a == 'SFb':
             rows.append('\\addlinespace\\multicolumn{7}{@{}l}{\\emph{Diagnostic variants}}\\\\')
         p = r.p_attack_holm if r.family else r.p_attack
-        gw = f'{r.t_gw:.2f} ({pf(r.p_gw_holm)})' if r.family else '---'
+        gw = f'{m(r.t_gw, 2, False)} ({pf(r.p_gw_holm)})' if r.family else '---'
         rows.append(f'{name} & {m(sc.loc[a, "per_attack"], 4, False)} & '
                     f'{m(r.d_attack)} [{m(r.lo_attack)}, {m(r.hi_attack)}] & {pf(p)} & '
                     f'{m(r.d_cy, 3)} [{m(r.lo_cy, 3)}, {m(r.hi_cy, 3)}] & {gw} & '
@@ -49,20 +58,21 @@ def tab_robust(o, paper):
     v = pd.read_csv(f'{o}/table_variants.csv')
     rows = ['\\multicolumn{8}{@{}l}{\\emph{Sub-samples of the main forecasts}}\\\\']
     for _, r in s.iterrows():
-        lab = r.variant.replace('five largest countries', 'five largest countries$^a$').replace('>=', '$\\geq$')
+        lab = clean_variant_label(r.variant).replace('five largest countries', 'five largest countries$^a$')
         rows.append(f'{lab} & ' + ' & '.join(m(r[f"{a}-{b}"]) for a, b in ROB_COLS) +
                     f' & {int(r.country_years):,} & {int(r.attacks):,} \\\\')
     rows.append('\\addlinespace\\multicolumn{8}{@{}l}{\\emph{Re-estimated competitions}}\\\\')
     for _, r in v.iterrows():
-        rows.append(f'{r.variant} & ' + ' & '.join(m(r[f"{a}-{b}"]) for a, b in ROB_COLS) +
+        lab = clean_variant_label(r.variant)
+        rows.append(f'{lab} & ' + ' & '.join(m(r[f"{a}-{b}"]) for a, b in ROB_COLS) +
                     f' & {int(r.country_years):,} & {int(r.attacks):,} \\\\')
     open(f'{paper}/tab_robust.tex', 'w').write('\n'.join(rows) + '\n')
     # EC: intervals
     rows = []
     for df in (s, v):
         for _, r in df.iterrows():
-            lab = r.variant.replace('>=', '$\\geq$')
-            cells = [f'{m(r[f"{a}-{b}"])} [{m(r[f"{a}-{b}_lo"])}, {m(r[f"{a}-{b}_hi"])}]'
+            lab = clean_variant_label(r.variant)
+            cells = [f'{m(r[f"{a}-{b}"])} [{m(r[f"{a}-{b}_lo"], keep_neg_zero=True)}, {m(r[f"{a}-{b}_hi"], keep_neg_zero=True)}]'
                      for a, b in [('QRu', 'BR'), ('BR2', 'BR'), ('QRu2', 'BR2')]]
             rows.append(f'{lab} & ' + ' & '.join(cells) + ' \\\\')
     open(f'{paper}/tab_robust_ci.tex', 'w').write('\n'.join(rows) + '\n')
@@ -188,9 +198,11 @@ def tab_insample(o, paper):
             est = ''
         base = (f'$\\rho={r.rho:.2f}$, $\\alpha={r.alpha:.1f}$' if mm not in ('BR2', 'QRu2') else
                 f'$\\rho_1={r.rho:.2f}$, $\\rho_2={r.rho2:.2f}$, $\\omega={r.omega:.2f}$, $\\alpha={r.alpha:.1f}$')
-        rows.append(f'{LAB[mm]} & {int(r.k)} & {r.score_per_attack:.4f} & {r.dAIC:,.0f} & {r.dBIC:,.0f} & '
-                    f'{r.dQAIC:,.0f} & {base}{"; " + est if est else ""} \\\\')
-    open(f'{paper}/tab_insample.tex', 'w').write('\n'.join(rows).replace('-', '$-$').replace('$$', '') + '\n')
+        def fi(x):
+            return f'{x:,.0f}'.replace('-', '$-$')
+        rows.append(f'{LAB[mm]} & {int(r.k)} & {m(r.score_per_attack, 4, False)} & {fi(r.dAIC)} & {fi(r.dBIC)} & '
+                    f'{fi(r.dQAIC)} & {base}{"; " + est if est else ""} \\\\')
+    open(f'{paper}/tab_insample.tex', 'w').write('\n'.join(rows) + '\n')
     pr = pd.read_csv(f'{o}/phi_vs_rho.csv')
     rows = [f'{r.rho:.2f} & {r.alpha:.1f} & {m(r.phi, 3)} & {r.ll_QRu - r.ll_BR:,.1f} \\\\' for _, r in pr.iterrows()]
     open(f'{paper}/tab_phirho.tex', 'w').write('\n'.join(rows) + '\n')

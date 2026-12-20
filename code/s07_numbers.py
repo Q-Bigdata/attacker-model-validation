@@ -73,6 +73,7 @@ def _fill(M, o):
     oos = pd.read_csv(f'{o}/oos_main.csv')
     br = oos[oos.model == 'BR']
     M['NoosCY'] = f'{len(br):,}'
+    M['NoosCountries'] = str(br.country.nunique())
     M['NoosAttacks'] = f'{int(br.N.sum()):,}'
     for m in sc.index:
         M[f'Sc{MN[m]}'] = fnum(sc.loc[m, 'per_attack'])
@@ -141,7 +142,8 @@ def _fill(M, o):
     od = pd.read_csv(f'{o}/overdispersion.csv', index_col=0).iloc[:, 0]
     M['chatOOS'] = fnum(od['pearson_chi2_over_df'], 1)
     top5 = pd.read_csv(f'{o}/top5_countries.csv').iloc[:, 0].tolist()
-    M['BigFive'] = ', '.join(top5[:-1]) + ' and ' + top5[-1]
+    top5_fmt = ['the Philippines' if c == 'Philippines' else c for c in top5]
+    M['BigFive'] = ', '.join(top5_fmt[:-1]) + ', and ' + top5_fmt[-1]
 
     dec = pd.read_csv(f'{o}/table_decision.csv')
     for X, tag in [(1.0, 'one'), (3.0, 'three')]:

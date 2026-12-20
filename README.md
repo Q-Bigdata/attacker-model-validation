@@ -1,6 +1,6 @@
 # Out-of-sample validation of security-game models
 
-Replication code for the historical, country-year forecast comparison in *Do Attacker Models Forecast Attacks?* The pipeline generates the analysis tables, numerical macros, and five figures.
+Replication code for the historical, country-year forecast comparison in *Do Security-Game Attacker Models Forecast Attacks?* The pipeline generates the analysis tables, numerical macros, and five figures.
 
 ## Environment
 
