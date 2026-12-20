@@ -40,7 +40,7 @@ def tab_oos(o, paper):
         r = pt[(pt.a == a) & (pt.b == b)].iloc[0]
         name = LAB[a] + ('' if b == 'BR' else f' vs {LAB[b]}')
         if a == 'SFb':
-            rows.append('\\addlinespace\\multicolumn{7}{@{}l}{\\emph{Diagnostic variants}}\\\\')
+            rows.append('\\addlinespace\\multicolumn{7}{@{}l}{\\emph{Base-rate-weighted variants}}\\\\')
         p = r.p_attack_holm if r.family else r.p_attack
         gw = f'{m(r.t_gw, 2, False)} ({pf(r.p_gw_holm)})' if r.family else '---'
         rows.append(f'{name} & {m(sc.loc[a, "per_attack"], 4, False)} & '
@@ -76,6 +76,35 @@ def tab_robust(o, paper):
                      for a, b in [('QRu', 'BR'), ('BR2', 'BR'), ('QRu2', 'BR2')]]
             rows.append(f'{lab} & ' + ' & '.join(cells) + ' \\\\')
     open(f'{paper}/tab_robust_ci.tex', 'w').write('\n'.join(rows) + '\n')
+    # Main text compact robustness summary (Table 5)
+    pt = pd.read_csv(f'{o}/table_pairwise.csv')
+    s_by = {clean_variant_label(r.variant): r for _, r in s.iterrows()}
+    v_by = {clean_variant_label(r.variant): r for _, r in v.iterrows()}
+    base = s_by['All forecast years']
+    mrows = [
+        'All forecast years (baseline) & '
+        + ' & '.join(m(base[f"{a}-{b}"]) for a, b in ROB_COLS)
+        + f' & {int(base.country_years):,} & {int(base.attacks):,} \\\\',
+        '\\addlinespace\\multicolumn{8}{@{}l}{\\emph{Sample and collection-regime checks}}\\\\',
+    ]
+    for key in ('Years 1998--2007', 'Years 2012--2021', 'Excluding 2012--2014',
+                'Excluding five largest countries'):
+        r = s_by[key]
+        lab = key.replace('five largest countries', 'five largest countries$^a$')
+        mrows.append(f'{lab} & ' + ' & '.join(m(r[f"{a}-{b}"]) for a, b in ROB_COLS)
+                     + f' & {int(r.country_years):,} & {int(r.attacks):,} \\\\')
+    mrows.append('\\addlinespace\\multicolumn{8}{@{}l}{\\emph{Specification, taxonomy, and scoring-rule checks}}\\\\')
+    for key in ('All 21 source types', 'Two-step estimator', 'Rolling 15-year window'):
+        r = v_by[key]
+        mrows.append(f'{key} & ' + ' & '.join(m(r[f"{a}-{b}"]) for a, b in ROB_COLS)
+                     + f' & {int(r.country_years):,} & {int(r.attacks):,} \\\\')
+    brier_cells = []
+    for a, b in ROB_COLS:
+        r = pt[(pt.a == a) & (pt.b == b)].iloc[0]
+        brier_cells.append(m(1000 * r.brier_d_attack, 2))
+    mrows.append('Quadratic (Brier) score ($\\times 10^3$)$^b$ & ' + ' & '.join(brier_cells)
+                 + f' & {int(base.country_years):,} & {int(base.attacks):,} \\\\')
+    open(f'{paper}/tab_robust_main.tex', 'w').write('\n'.join(mrows) + '\n')
 
 
 DISP_ROWS = [
@@ -116,6 +145,7 @@ def tab_disp(o, paper):
 
 MC_ORDER = ['BR-urn', 'Stationary', 'Campaign', 'QRu-hat', 'LK-hat', 'QR+0.1', 'QR+0.2',
             'QR+0.3', 'QR+0.5', 'SF-hat', 'EQ-hat']
+MC_MAIN_ORDER = ['BR-urn', 'Campaign', 'QR+0.2', 'LK-hat', 'SF-hat', 'EQ-hat']
 MC_LAB = {'BR-urn': 'BR-urn (adaptive base rate)', 'Stationary': 'Stationary shares',
           'Campaign': 'Campaigns, overdispersed', 'QRu-hat': 'QR$_\\pm$ at $\\hat\\varphi$',
           'LK-hat': 'LK at estimates', 'QR+0.1': 'QR, $\\varphi=0.1$', 'QR+0.2': 'QR, $\\varphi=0.2$',
@@ -123,10 +153,9 @@ MC_LAB = {'BR-urn': 'BR-urn (adaptive base rate)', 'Stationary': 'Stationary sha
           'EQ-hat': 'EQ at estimates'}
 
 
-def tab_mc(o, paper):
-    R = pd.read_csv(f'{o}/mc_reps.csv')
+def _mc_rows(R, order, spaces):
     rows = []
-    for d in MC_ORDER:
+    for d in order:
         g = R[R.dgp == d]
         if len(g) == 0:
             continue
@@ -141,9 +170,17 @@ def tab_mc(o, paper):
         rows.append(f'{MC_LAB[d]} & {len(g)} & ' + ' & '.join(win) +
                     f' & {100 * g.rej_QRu.mean():.0f} [{100 * g.rej_QR.mean():.0f}] & '
                     f'{m(g.phi_QRu.median(), 3)} [{m(lo, 3)}, {m(hi, 3)}] \\\\')
-        if d in ('Campaign', 'LK-hat', 'QR+0.5'):
+        if d in spaces:
             rows.append('\\addlinespace')
+    return rows
+
+
+def tab_mc(o, paper):
+    R = pd.read_csv(f'{o}/mc_reps.csv')
+    rows = _mc_rows(R, MC_ORDER, ('Campaign', 'LK-hat', 'QR+0.5'))
     open(f'{paper}/tab_mc.tex', 'w').write('\n'.join(rows) + '\n')
+    mrows = _mc_rows(R, MC_MAIN_ORDER, ('Campaign',))
+    open(f'{paper}/tab_mc_main.tex', 'w').write('\n'.join(mrows) + '\n')
     # EC: Wilson intervals for the true model's share and the rejection rates; refit check
     truth = {'BR-urn': 'BR', 'Stationary': 'BR', 'Campaign': 'BR', 'QRu-hat': 'QRu', 'LK-hat': 'LK',
              'QR+0.1': 'QR', 'QR+0.2': 'QR', 'QR+0.3': 'QR', 'QR+0.5': 'QR', 'SF-hat': 'SF', 'EQ-hat': 'EQ'}

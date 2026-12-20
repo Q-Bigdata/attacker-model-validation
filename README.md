@@ -1,6 +1,6 @@
 # Out-of-sample validation of security-game models
 
-Replication code for the historical, country-year forecast comparison in *Do Security-Game Attacker Models Forecast Attacks?* The pipeline generates the analysis tables, numerical macros, and five figures.
+Replication code for the historical, country-year forecast comparison in *Do Security-Game Attacker Models Forecast Attacks?* The pipeline generates the analysis tables, numerical macros, and four manuscript figures (plus an archived supplementary script).
 
 ## Environment
 
@@ -24,7 +24,7 @@ The data are retrieved from the providers. The paper uses the OWID indicator sna
 
 ## Replay existing results
 
-If the panel and original analysis outputs are already available under `data/` and `output/`, redraw all five figures without fitting the models:
+If the panel and original analysis outputs are already available under `data/` and `output/`, redraw the figures without fitting the models:
 
 ```sh
 python code/s06_figures.py
@@ -43,11 +43,13 @@ Use cached outputs from the same study and data snapshot. Those outputs are gene
 | Item | Generators | Figure or principal input from the pipeline |
 | --- | --- | --- |
 | Figure 1 and Table EC.1 | `s00_build_panel.py`, `s06_figures.py`, `s08_tables.py` | `fig1_data_overview.png`, `panel_country_year_target.csv` |
-| Figure 2, Table 2, and forecast robustness tables | `s01_forecasts.py`, `s02_inference.py`, `s06_figures.py`, `s08_tables.py` | `fig2_oos_scores.png`, `score_by_year.csv`, `table_scores.csv` |
-| Figure 3 and in-sample and bootstrap results | `s01_forecasts.py`, `s03_insample.py`, `s06_figures.py` | `fig3_elasticity.png`, `params_main.csv`, `phi_boot.csv`, `phi_vs_rho.csv`, `lk_profile.csv` |
-| Figure 4, Table 3, and Tables EC.10–EC.11 | `s05_run.py`, `s05_montecarlo.py`, `run_all.py`, `s06_figures.py`, `s08_tables.py` | `fig4_recovery.png`, `mc_reps.csv`, `mc_refit_annual_final.csv` |
-| Figure 5 and Table 5 | `s04_displacement.py`, `s06_figures.py`, `s08_tables.py` | `fig5_displacement.png`, `disp_event.csv`, `disp_main.csv` |
+| Figure 2, Table 2, Table 3, and Tables EC.5–EC.8 | `s01_forecasts.py`, `s02_inference.py`, `s06_figures.py`, `s08_tables.py` | `fig2_oos_scores.png`, `score_by_year.csv`, `table_scores.csv`, `table_decision.csv`, `table_pairwise.csv` |
+| Figure 3 and Tables EC.2–EC.4 | `s01_forecasts.py`, `s03_insample.py`, `s06_figures.py`, `s08_tables.py` | `fig3_elasticity.png`, `params_main.csv`, `phi_boot.csv`, `phi_vs_rho.csv`, `lk_profile.csv` |
+| Figure 4, Table 4, and Tables EC.9–EC.11 | `s05_run.py`, `s05_montecarlo.py`, `run_all.py`, `s06_figures.py`, `s08_tables.py` | `fig4_recovery.png`, `mc_reps.csv`, `mc_refit_annual_final.csv` |
+| Table 5 (core robustness summary) | `s01_forecasts.py`, `s02_inference.py`, `s08_tables.py` | `table_subsets.csv`, `table_variants.csv`, `table_pairwise.csv` |
 | Numerical macros and table bodies | `s07_numbers.py`, `s08_tables.py` | `paper/numbers.tex`, `paper/tab_*.tex` |
+
+*Note:* Table 1 in the main manuscript is a conceptual summary table constructed directly in LaTeX (`sec_model.tex`). `code/s04_displacement.py` (and its associated aviation-displacement outputs) is retained as an archived supplementary script not included in the current manuscript.
 
 ## License
 
